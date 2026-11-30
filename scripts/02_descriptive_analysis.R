@@ -1,13 +1,31 @@
-# Step 2: Descriptive Analysis
-# Purpose:  
-# Inputs:   All files in data/interim/indicators
-# Outputs:  data/final
+# Step 2: Descriptive Analysis ================================================
+
+# Purpose:  Describe the panel created in step 1c:
+#             1. Number of banking crisis starts per year, split by
+#                advanced vs. emerging/developing economies and by region.
+#             2. Event-study plots: behaviour of the explanatory variables
+#                from 5 years before to 5 years after the start of a crisis
+#                (median and interquartile range), for all countries and
+#                separately for advanced vs. emerging/developing economies.
+#             3. Summary statistics of the explanatory variables (table in
+#                LaTeX format).
+
+# Inputs:   data/final/panel.rds (created in step 1c)
+
+# Outputs:  - Figures are saved at output/figures
+#           - Tables are printed in the console
+
+# Notes:    - Run from the project root (open the .Rproj file first).
+#           - All statistics refer to the full panel (all countries, all years
+#             from 1970 to 2025, including crisis years). They are therefore
+#             not identical to the estimation samples of step 3, which exclude
+#             crisis years and depend on the specification.
 
 # 1 Load Packages =============================================================
 
-library(tidyverse)
-library(modelsummary)
-library(patchwork)
+library(tidyverse)      # data manipulation and ggplot2
+library(modelsummary)   # summary statistics tables (datasummary)
+library(patchwork)      # combine several ggplots into one figure
 
 # 2 Load Panel ===============================================================
 
@@ -15,6 +33,8 @@ panel <- read_rds("data/final/panel.rds")
 
 # 3 Set Theme ================================================================
 
+# Common theme for all figures: serif font, black axis text, dashed grid lines.
+# Plot titles are removed because the figures are captioned in the thesis.
 theme_set(
   theme_minimal() +
     theme(
@@ -27,10 +47,17 @@ theme_set(
     )
 )
 
+#  Serif font for base R graphics
 par(family = "serif")
 
 # 4 Descriptive Analysis =====================================================
 
+## 4.1 Crisis starts over time ===============================================
+
+# Figure 1: Crisis Starting years
+
+# Upper panel: number of crisis starts per year, by advanced vs.
+# emerging/developing economies (stacked bars)
 p1_1 <- panel |> 
   ggplot(aes(x = year, y = crisis_start, fill = factor(advanced))) +
   geom_col() + 
@@ -44,6 +71,7 @@ p1_1 <- panel |>
   scale_x_continuous(expand = c(0,0)) +
   scale_y_continuous(expand = c(0,0))
 
+# Lower panel: number of crisis starts per year, by region (stacked bars)
 p1_2 <- panel |> 
   ggplot(aes(x = year, y = crisis_start, fill = factor(region))) +
   geom_col() + 
@@ -57,13 +85,26 @@ p1_2 <- panel |>
   scale_y_continuous(expand = c(0,0)) +
   scale_fill_brewer(palette = "Set2")
 
+# Show both figures above each other
 p1_1 / p1_2
+
+# Save figure
 ggsave("output/figures/crisis_starts.png", width = 11, height = 7)
 
+
+## 4.2 Event study around crisis starts =======================================
+
+# Crisis start years of all countries (one row per crisis)
 crisis_starts <- panel |>
   filter(crisis_start == 1) |>
   select(iso3c, crisis_year = year)
 
+# Event-study panel: every country-year is matched with the crisis start
+# year(s) of its country; event_time is the number of years relative to the
+# crisis start (0 = first crisis year). Only the window from 5 years before to
+# 5 years after the crisis start is kept. Countries with several crises appear
+# once per crisis, and country-years can therefore appear more than once
+# (with different event times).
 panel_event <- panel |>
   inner_join(crisis_starts, by = "iso3c") |>
   mutate(
@@ -87,6 +128,7 @@ event_vars <- c(
 )
 
 # Calculate summary statistics for each event time and variable
+# (median, 25th and 75th percentile and number of non-missing observations)
 event_summary <- panel_event |>
   select(event_time, all_of(event_vars)) |>
   pivot_longer(
@@ -120,6 +162,7 @@ event_summary_grouped <- panel_event |>
     .groups = "drop"
   )
 
+# Readable labels for the panel titles of the figures (variable name = label)
 var_labs <- c(
   cgdppriv_growth = "Private credit-to-GDP growth",
   tlpriv_rgrowth   = "Private credit growth (real)",
@@ -134,6 +177,9 @@ var_labs <- c(
   sprr             = "Stock price returns (real)"
 )
 
+# Replace the variable names by the labels. In the grouped data, the dummy
+# advanced` is converted into a labelled factor (the order of the levels
+# determines the order in the legend).
 event_summary <- event_summary |>
   mutate(variable = recode(variable, !!!var_labs))
 
@@ -144,6 +190,9 @@ event_summary_grouped <- event_summary_grouped |>
       recode_values(advanced, 0 ~ "Emerging and Developing Economies", 1 ~ "Advanced Economies"),
       levels = c("Emerging and Developing Economies", "Advanced Economies")))
 
+# Figure 2: Behavior of numerical early warning indicators around banking crises
+# (line = median, shaded area = interquartile range, dashed vertical line =
+# crisis start, dashed horizontal line = zero)
 ggplot(event_summary, aes(x = event_time)) +
   # Interquartile range
   geom_ribbon(aes(ymin = p25, ymax = p75), alpha = 0.2) +
@@ -164,8 +213,11 @@ ggplot(event_summary, aes(x = event_time)) +
   ) +
   scale_x_continuous(breaks = seq(-5,5,1))
 
+# Save figure
 ggsave("output/figures/numindicators.png", width = 11, height = 7)
 
+# Figure 3: Behavior of numerical early warning indicators around banking crises:
+# advanced vs. emerging and developing economies
 ggplot(event_summary_grouped, aes(x = event_time)) +
   # Interquartile range
   geom_ribbon(aes(ymin = p25, ymax = p75, fill = factor(advanced)), alpha = 0.2) +
@@ -188,8 +240,13 @@ ggplot(event_summary_grouped, aes(x = event_time)) +
   ) +
   scale_x_continuous(breaks = seq(-5,5,1))
   
+# Save figure
 ggsave("output/figures/numindicatorsgrouped.png", width = 11, height = 7)
 
+
+## 4.3 Summary statistics =====================================================
+
+# Data frame with the numerical predictors
 panel_expl <- panel |> 
   mutate(
     `Real GDP growth (%)` = rgdpgrowth,
@@ -206,9 +263,13 @@ panel_expl <- panel |>
     .keep = "none"
   )
 
+# Summary statistics (number of observations, mean, standard deviation,
+# minimum, median, maximum), displayed as a table
 panel_expl |> 
   datasummary(formula = All(panel_expl) ~ N + Mean + SD + Min + Median + Max)
 
+# Same table in LaTeX format (printed in the console, to be copied into the
+# thesis)
 panel_expl |> 
   datasummary(
     formula = All(panel_expl) ~ N + Mean + SD + Min + Median + Max,
