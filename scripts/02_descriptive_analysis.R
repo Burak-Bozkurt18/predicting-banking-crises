@@ -58,6 +58,7 @@ p1_2 <- panel |>
   scale_fill_brewer(palette = "Set2")
 
 p1_1 / p1_2
+ggsave("output/figures/crisis_starts.png", width = 11, height = 7)
 
 crisis_starts <- panel |>
   filter(crisis_start == 1) |>
@@ -163,7 +164,7 @@ ggplot(event_summary, aes(x = event_time)) +
   ) +
   scale_x_continuous(breaks = seq(-5,5,1))
 
-
+ggsave("output/figures/numindicators.png", width = 11, height = 7)
 
 ggplot(event_summary_grouped, aes(x = event_time)) +
   # Interquartile range
@@ -187,15 +188,17 @@ ggplot(event_summary_grouped, aes(x = event_time)) +
   ) +
   scale_x_continuous(breaks = seq(-5,5,1))
   
+ggsave("output/figures/numindicatorsgrouped.png", width = 11, height = 7)
+
 panel_expl <- panel |> 
   mutate(
     `Real GDP growth (%)` = rgdpgrowth,
     `Inflation (%)` = inflation,
-    `Total private credit-to-GDP growth (%)` = cgdppriv_growth,
-    `Real total private credit growth (%)` = tlpriv_rgrowth,
+    `Private credit-to-GDP growth (%)` = cgdppriv_growth,
+    `Real private credit growth (%)` = tlpriv_rgrowth,
     `Government credit-to-GDP growth (%)` = govcgdp_growth,
     `Current account balance (% of GDP)` = bcagdp,
-    `Broad money (% of total reserves)` = bmtr,
+    `Broad money to total reserves (%)` = bmtr,
     `Real broad money growth (%)` = bm_rgrowth,
     `Broad-money-to-GDP growth (%)` = bmgdpgrowth,
     `Bank loans-to-deposit ratio (%)` = ltd,
